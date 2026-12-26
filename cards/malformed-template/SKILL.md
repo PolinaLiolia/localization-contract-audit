@@ -1,0 +1,2 @@
+# Localization malformed-template
+Rule code L10N_MALFORMED_TEMPLATE: Single braces must form a supported named slot; a stray brace or an unsupported grammar such as ICU plural syntax is not accepted. Paired doubled opening or closing braces are literals. If either catalog string cannot be parsed, stop comparison for that key. Do not treat unsupported syntax as an empty slot set. Use the actual framework parser for richer grammars.
