@@ -1,0 +1,2 @@
+# Localization missing-key
+Rule code L10N_MISSING_KEY: A source catalog key absent from the target is missing, even if another key contains the same prose. An explicit empty string is a present key and is checked separately. Compare exact own keys; never infer a replacement by similarity. Report the key without exposing the translation values. Fix by adding the intended translation at the existing key.
