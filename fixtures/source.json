@@ -1,0 +1,1 @@
+{"greeting":"Hello {name}","order":"{quantity} units for {name}","missing":"Continue","empty":"Retry","invalid":"Saved {item}","duplicate":"{name}, confirm {name}","literal":"Use {{code}}","wrong":"Welcome {name}"}
