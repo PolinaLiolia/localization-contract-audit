@@ -1,4 +1,4 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {audit,slots} from './audit.mjs';import {readFileSync} from 'node:fs';
+import {test} from 'node:test';import assert from 'node:assert/strict';import {audit,slots,parseCatalog} from './audit.mjs';import {readFileSync} from 'node:fs';
 const get=p=>JSON.parse(readFileSync(new URL(p,import.meta.url)));
 test('synthetic catalog expected outcomes',()=>{const r=audit(get('fixtures/source.json'),get('fixtures/target.json'));assert.deepEqual(r.findings,[{id:'duplicate',rule:'placeholder-contract'},{id:'empty',rule:'blank-translation'},{id:'invalid',rule:'malformed-template'},{id:'missing',rule:'missing-key'},{id:'wrong',rule:'placeholder-contract'},{id:'retired',rule:'extra-key'}]);assert.deepEqual(r.accepted.map(x=>x.id),['greeting','literal','order'])});
 test('order changes preserve contract',()=>assert.equal(audit({a:'{x} {y}'},{a:'{y} {x}'}).findings.length,0));
@@ -11,3 +11,9 @@ test('malformed source classified',()=>assert.equal(audit({a:'{oops'},{a:'ok'}).
 test('inherited properties irrelevant',()=>assert.equal(audit(JSON.parse('{"__proto__":"a"}'),{}).findings[0].rule,'missing-key'));
 test('input type validation',()=>assert.throws(()=>audit({a:[1]},{a:'ok'})));
 test('literal empty source allowed',()=>assert.equal(audit({a:''},{a:''}).findings.length,0));
+test('duplicate literal key rejected',()=>assert.throws(()=>parseCatalog('{"a":"Hello {x}","a":"Hello"}'),/duplicate/));
+test('duplicate escaped key rejected',()=>assert.throws(()=>parseCatalog('{"a":"one","\\u0061":"two"}'),/duplicate/));
+test('flat parser preserves special keys and JSON escapes',()=>{const r=parseCatalog('{"__proto__":"ok","a":"line\\n\\u00e4"}');assert.equal(Object.getPrototypeOf(r),null);assert.equal(r.__proto__,'ok');assert.equal(r.a,'line\nä')});
+test('nonstring or nested input rejected',()=>{for(const t of ['{"a":1}','{"a":null}','{"a":{}}','{"a":[]}','{"a":"x",}','{"a":"x"} junk','[]'])assert.throws(()=>parseCatalog(t))});
+test('empty catalog and JSON whitespace',()=>assert.deepEqual(Object.keys(parseCatalog(' \r\n { } \t')),[]));
+test('invalid UTF-8 bytes rejected by CLI',async()=>{const {mkdtempSync,writeFileSync,rmSync}=await import('node:fs');const {tmpdir}=await import('node:os');const {join}=await import('node:path');const {spawnSync}=await import('node:child_process');const {fileURLToPath}=await import('node:url');const d=mkdtempSync(join(tmpdir(),'l10n-utf8-'));try{const a=join(d,'source.json'),b=join(d,'target.json');writeFileSync(a,Buffer.from([123,34,120,34,58,34,255,34,125]));writeFileSync(b,'{"x":"ok"}');const r=spawnSync(process.execPath,[fileURLToPath(new URL('audit.mjs',import.meta.url)),a,b]);assert.equal(r.status,2)}finally{rmSync(d,{recursive:true,force:true})}});

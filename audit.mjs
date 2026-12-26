@@ -1,5 +1,36 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+// Parse the intentionally flat JSON grammar without silently dropping duplicate keys.
+export function parseCatalog(text) {
+  const out = Object.create(null);
+  let i = 0;
+  const skip = () => { while (i < text.length && /[ \t\r\n]/.test(text[i])) i++; };
+  const take = c => { skip(); if (text[i++] !== c) throw Error('invalid flat string catalog'); };
+  const stringToken = /"(?:[^"\\\u0000-\u001f]|\\(?:["\\/bfnrt]|u[0-9A-Fa-f]{4}))*"/y;
+  const string = () => {
+    skip(); stringToken.lastIndex = i;
+    const m = stringToken.exec(text);
+    if (!m) throw Error('expected JSON string');
+    i = stringToken.lastIndex;
+    return JSON.parse(m[0]);
+  };
+  take('{'); skip();
+  if (text[i] === '}') i++;
+  else for (;;) {
+    const key = string();
+    if (Object.hasOwn(out, key)) throw Error('duplicate catalog key');
+    take(':'); out[key] = string(); skip();
+    if (text[i] === '}') { i++; break; }
+    take(',');
+  }
+  skip(); if (i !== text.length) throw Error('invalid trailing JSON');
+  return out;
+}
+function readCatalog(path) {
+  const info = statSync(path);
+  if (!info.isFile() || info.size > 2 * 1024 * 1024) throw Error('expected a regular catalog file up to 2 MiB');
+  return parseCatalog(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(path)));
+}
 export function slots(s) {
   const count = Object.create(null);
   for (let i=0;i<s.length;) {
@@ -31,5 +62,5 @@ export function audit(source,target){
   return {findings,accepted,scope:'flat string catalogs; named placeholders only; linguistic quality not assessed'};
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
-  try{const [a,b]=process.argv.slice(2);const r=audit(JSON.parse(readFileSync(a,'utf8')),JSON.parse(readFileSync(b,'utf8')));console.log(JSON.stringify(r,null,2));process.exitCode=r.findings.length?1:0}catch(e){console.error(e.message);process.exitCode=2}
+  try{const [a,b]=process.argv.slice(2);const r=audit(readCatalog(a),readCatalog(b));console.log(JSON.stringify(r,null,2));process.exitCode=r.findings.length?1:0}catch(e){console.error(e.message);process.exitCode=2}
 }
