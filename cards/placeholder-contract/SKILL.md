@@ -1,0 +1,2 @@
+# Localization placeholder-contract
+Rule code L10N_PLACEHOLDER_CONTRACT: In the defined simple named-slot dialect, a runtime slot is a brace-enclosed ASCII identifier starting with a letter or underscore. Count exact case-sensitive names and their multiplicities on both sides. A renamed, missing, inserted or duplicated slot breaks the structural contract. Escaped doubled braces do not denote slots. Do not repair by fabricating values.
