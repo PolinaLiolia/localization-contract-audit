@@ -1,0 +1,13 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {audit,slots} from './audit.mjs';import {readFileSync} from 'node:fs';
+const get=p=>JSON.parse(readFileSync(new URL(p,import.meta.url)));
+test('synthetic catalog expected outcomes',()=>{const r=audit(get('fixtures/source.json'),get('fixtures/target.json'));assert.deepEqual(r.findings,[{id:'duplicate',rule:'placeholder-contract'},{id:'empty',rule:'blank-translation'},{id:'invalid',rule:'malformed-template'},{id:'missing',rule:'missing-key'},{id:'wrong',rule:'placeholder-contract'},{id:'retired',rule:'extra-key'}]);assert.deepEqual(r.accepted.map(x=>x.id),['greeting','literal','order'])});
+test('order changes preserve contract',()=>assert.equal(audit({a:'{x} {y}'},{a:'{y} {x}'}).findings.length,0));
+test('case-sensitive names',()=>assert.equal(audit({a:'{x}'},{a:'{X}'}).findings[0].rule,'placeholder-contract'));
+test('multiple occurrences matter',()=>assert.equal(audit({a:'{x}'},{a:'{x} {x}'}).findings[0].rule,'placeholder-contract'));
+test('escaped braces literal',()=>assert.deepEqual(Object.entries(slots('{{foo}} {x}')), [['x',1]]));
+test('unsupported ICU fails closed',()=>assert.throws(()=>slots('{n, plural, other {items}}')));
+test('unmatched close',()=>assert.throws(()=>slots('x }')));
+test('malformed source classified',()=>assert.equal(audit({a:'{oops'},{a:'ok'}).findings[0].rule,'malformed-template'));
+test('inherited properties irrelevant',()=>assert.equal(audit(JSON.parse('{"__proto__":"a"}'),{}).findings[0].rule,'missing-key'));
+test('input type validation',()=>assert.throws(()=>audit({a:[1]},{a:'ok'})));
+test('literal empty source allowed',()=>assert.equal(audit({a:''},{a:''}).findings.length,0));
